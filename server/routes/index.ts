@@ -1,9 +1,7 @@
-import { IRouter, Logger } from '@kbn/core/server';
 import { schema } from '@kbn/config-schema';
-import { Observable } from 'rxjs';
-import { take } from 'rxjs/operators';
-import { ConfigType } from '../config';
-import fetch from 'node-fetch';
+import type { IRouter, KibanaResponseFactory, Logger } from '@kbn/core/server';
+import { firstValueFrom, Observable } from 'rxjs';
+import type { ConfigType } from '../config';
 
 interface RegisterRoutesParams {
   config$: Observable<ConfigType>;
@@ -11,184 +9,120 @@ interface RegisterRoutesParams {
   router: IRouter;
 }
 
-export const registerRoutes = (options: RegisterRoutesParams) => {
-  const { config$, logger, router } = options;
+// The routes only forward requests to ElastAlert2 Server, Kibana privileges are not checked (yet)
+const security = {
+  authz: {
+    enabled: false as const,
+    reason: 'Requests are forwarded to ElastAlert2 Server, Kibana privileges are not checked',
+  },
+};
 
-  const getElastAlertServerUrl = async () =>  {
-    let config = await config$.pipe(take(1)).toPromise();
+const ruleParams = schema.object({ ruleID: schema.string({ minLength: 1 }) });
 
-    return `http${(config.serverSsl ? 's' : '')}://${config.serverHost}:${config.serverPort}${config.serverPath}`;
-  }
-  const getElastAlertServerCustomRequestHeaders = async () =>  {
-    let config = await config$.pipe(take(1)).toPromise();
+/**
+ * API used by the plugin UI, forwarded to ElastAlert2 Server:
+ * - GET    /api/elastalert/rules           -> GET    /rules
+ * - GET    /api/elastalert/rules/{ruleID}  -> GET    /rules/{id}
+ * - POST   /api/elastalert/rules/{ruleID}  -> POST   /rules/{id}
+ * - DELETE /api/elastalert/rules/{ruleID}  -> DELETE /rules/{id}
+ * - POST   /api/elastalert/test            -> POST   /test
+ *
+ * Status codes and bodies of the server responses (including errors) are passed through.
+ */
+export const registerRoutes = ({ config$, logger, router }: RegisterRoutesParams) => {
+  const forward = async (response: KibanaResponseFactory, method: string, path: string, body?: unknown) => {
+    const config = await firstValueFrom(config$);
+    const url = `http${config.serverSsl ? 's' : ''}://${config.serverHost}:${config.serverPort}${config.serverPath}${path}`;
 
-    return config.serverCustomRequestHeaders;
-  }
+    logger.debug(`${method} ${url}`);
 
-  // create & edit rule
-  router.post(
-    {
-      path: '/api/elastalert/rules/{ruleID}',
-      security: {
-        authz: {
-          enabled: false,
-          reason: 'This route is used by elastalert-kibana-plugin and does not require authorization',
+    let serverResponse: Response;
+
+    try {
+      serverResponse = await fetch(url, {
+        method,
+        headers: {
+          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...config.serverCustomRequestHeaders,
         },
-      },      
-      validate: {
-        params: schema.object({
-          ruleID: schema.string(),
-        }),
-        body: schema.object({
-          yaml: schema.string(),
-        }),
-      }
-    },
-    async (context, req, response) => {
-      let customHeaders = await getElastAlertServerCustomRequestHeaders()
-      const postParams = {
-        method: 'POST',
-        headers: {...{
-          "content-type": "application/json"
-        }, ...customHeaders },
-        body: JSON.stringify(req.body),
-      };
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch (error) {
+      logger.error(`Request ${method} ${url} to ElastAlert2 Server failed: ${error}`);
 
-      const postRequest = async () => {
-        let url = (await getElastAlertServerUrl()) + `/rules/${req.params.ruleID}`;
-        logger.debug(`POST ${url}`);
-
-        return fetch(url, postParams)
-          .then((r: any) => r.json())
-          .then((responseJson: any) => {
-            return responseJson;
-          });
-      };
-
-      const result = await postRequest();
-
-      return response.ok({
-        body: {
-          data: result,
-        },
+      return jsonResponse(response, 502, {
+        title: 'ElastAlert2 Server unavailable',
+        status: 502,
+        detail: `Could not connect to ElastAlert2 Server at ${url}`,
       });
     }
-  );
 
-  // test rule
-  router.post(
-    {
-      path: '/api/elastalert/test',
-      security: {
-        authz: {
-          enabled: false,
-          reason: 'This route is used by elastalert-kibana-plugin and does not require authorization',
-        },
-      },        
-      validate: {
-        body: schema.object({
-          rule: schema.string(),
-          options: schema.object({
-            testType: schema.string()
-          })
-        }),
-      }
-    },
-    async (context, req, response) => {
-      let customHeaders = await getElastAlertServerCustomRequestHeaders()
-      const postParams = {
-        method: 'POST',
-        headers: {...{
-          "content-type": "application/json"
-        }, ...customHeaders },
-        body: JSON.stringify(req.body),
-      };
-
-      const postRequest = async () => {
-        let url = (await getElastAlertServerUrl()) + `/test`;
-        logger.debug(`POST ${url}`);
-        return fetch(url, postParams);
-      };
-
-      const result = await postRequest();
-
-      return response.custom({
-        statusCode: result.status,
-        body: result.body
-      });
+    if (serverResponse.status === 204) {
+      return response.noContent();
     }
+
+    // Passed through as is. Problem Details (application/problem+json) are sent as application/json,
+    // otherwise the Kibana http client doesn't parse them.
+    const contentType = serverResponse.headers.get('content-type') ?? 'application/json';
+
+    return response.custom({
+      statusCode: serverResponse.status,
+      body: Buffer.from(await serverResponse.arrayBuffer()),
+      headers: { 'content-type': contentType.includes('json') ? 'application/json' : contentType },
+    });
+  };
+
+  router.get(
+    { path: '/api/elastalert/rules', security, validate: false },
+    async (context, request, response) => forward(response, 'GET', '/rules')
   );
 
   router.get(
+    { path: '/api/elastalert/rules/{ruleID}', security, validate: { params: ruleParams } },
+    async (context, request, response) =>
+      forward(response, 'GET', `/rules/${encodeURIComponent(request.params.ruleID)}`)
+  );
+
+  // Creates or replaces the rule
+  router.post(
     {
-      path: '/api/elastalert/{path*}',
-      security: {
-        authz: {
-          enabled: false,
-          reason: 'This route is used by elastalert-kibana-plugin and does not require authorization',
-        },
-      },        
+      path: '/api/elastalert/rules/{ruleID}',
+      security,
       validate: {
-        params: schema.object({
-          path: schema.string(),
-        })
-      }
+        params: ruleParams,
+        body: schema.object({ yaml: schema.string() }),
+      },
     },
-    async (context, req, response) => {
-      let customHeaders = await getElastAlertServerCustomRequestHeaders()
-      const getParams = {
-        method: 'GET',
-        headers: customHeaders
-      };
-
-      const getRequest = async () => {
-        let url = (await getElastAlertServerUrl()) + `/${req.params.path}`;
-        logger.debug(`GET ${url}`);
-
-        return fetch(url, getParams);
-      };
-      const result = await getRequest();
-      return response.ok({
-        body: result.body
-      });
-    }
+    async (context, request, response) =>
+      forward(response, 'POST', `/rules/${encodeURIComponent(request.params.ruleID)}`, request.body)
   );
 
   router.delete(
-    {
-      path: '/api/elastalert/rules/{ruleID}',
-      security: {
-        authz: {
-          enabled: false,
-          reason: 'This route is used by elastalert-kibana-plugin and does not require authorization',
-        },
-      },        
-      validate: {
-        params: schema.object({
-          ruleID: schema.string(),
-        })
-      }
-    },
-    async (context, req, response) => {
-      let customHeaders = await getElastAlertServerCustomRequestHeaders()
-      const deleteParams = {
-        method: 'DELETE',
-        headers: customHeaders
-      };
-
-      const deleteRequest = async () => {
-        let url = (await getElastAlertServerUrl()) + `/rules/${req.params.ruleID}`;
-        logger.debug(`DELETE ${url}`);
-
-        return fetch(url, deleteParams);
-      };
-      await deleteRequest();
-      // TODO: handle error
-      return response.ok({
-        body: {
-          success: true,
-        },
-      });
-    }
+    { path: '/api/elastalert/rules/{ruleID}', security, validate: { params: ruleParams } },
+    async (context, request, response) =>
+      forward(response, 'DELETE', `/rules/${encodeURIComponent(request.params.ruleID)}`)
   );
+
+  // Options are validated by ElastAlert2 Server
+  router.post(
+    {
+      path: '/api/elastalert/test',
+      security,
+      validate: {
+        body: schema.object({
+          rule: schema.string(),
+          options: schema.maybe(schema.recordOf(schema.string(), schema.any())),
+        }),
+      },
+    },
+    async (context, request, response) => forward(response, 'POST', '/test', request.body)
+  );
+};
+
+function jsonResponse(response: KibanaResponseFactory, statusCode: number, body: object) {
+  return response.custom({
+    statusCode,
+    body: Buffer.from(JSON.stringify(body)),
+    headers: { 'content-type': 'application/json' },
+  });
 }
