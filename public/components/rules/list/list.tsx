@@ -11,7 +11,8 @@ import {
 import { Item } from './item';
 import { Editor } from '../editor';
 import { Dangerous } from '../../modal';
-import { deleteRule } from '../../../lib/elastalert';
+import { deleteRules, rulesPath } from '../../../lib/elastalert';
+import { formatError, getErrorInfo } from '../../../lib/errors';
 import { addToast } from '../../toast/toast';
 
 let loadRulesHandler;
@@ -55,7 +56,7 @@ export default class List extends Component {
     this.setState({ rules: [], selectedRules: [], loading: true });
     const { httpClient } = this.props;
     httpClient
-      .get('../api/elastalert/rules')
+      .get(rulesPath)
       .then(resp => {
         this.setState({ rules: resp.rules.sort(), error: null, loading: false });
       })
@@ -76,15 +77,18 @@ export default class List extends Component {
     };
 
     const renderError = () => {
+      const { title, message } = getErrorInfo(this.state.error);
+
       return (
         <React.Fragment>
           <EuiSpacer />
           <EuiCallOut
-            title={this.state.error.statusCode + ' - ' + this.state.error.error}
+            title={title}
             color="danger"
             iconType="cross"
+            style={{ whiteSpace: 'pre-wrap' }}
           >
-            {this.state.error.message}
+            {message}
           </EuiCallOut>
         </React.Fragment>
       );
@@ -108,19 +112,20 @@ export default class List extends Component {
                   buttonText={'Delete ' + (this.state.selectedRules.length === 1 ? 'rule' : this.state.selectedRules.length + ' rules')}
                   title="Delete rule"
                   text={'You are about to delete ' + (this.state.selectedRules.length === 1 ? 'a rule' : this.state.selectedRules.length + ' rules')}
-                  action={(modal) => deleteRule(this.props.httpClient, this.state.selectedRules,
-                    () => {
-                      modal.closeDestroyModal();
+                  action={(modal) => deleteRules(this.props.httpClient, this.state.selectedRules)
+                    .then(() => {
                       addToast(
                         'Deleted successfully',
                         `${this.state.selectedRules.length} rule${this.state.selectedRules.length > 1 ? 's were' : ' was'} successfully deleted`,
                         'success'
                       );
-                      loadRules();
-                    },
-                    (e) => {
+                    })
+                    .catch((e) => {
+                      addToast('Deleting failed', `Rule could not be deleted. ${formatError(e)}`, 'danger');
+                    })
+                    .finally(() => {
                       modal.closeDestroyModal();
-                      addToast('Deleting failed', `Rule could not be deleted: (${e.status}) ${e.statusText}`, 'danger');
+                      loadRules();
                     })
                   }
                 />

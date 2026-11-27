@@ -12,6 +12,8 @@ import {
   EuiFieldText
 } from '@elastic/eui';
 
+import { rulePath, testPath } from '../../../lib/elastalert';
+import { formatError, getErrorInfo } from '../../../lib/errors';
 import { addToast } from '../../toast/toast';
 import { loadRules } from '../list/list';
 import { Console } from '../../console';
@@ -34,9 +36,14 @@ export default class Editor extends Component {
 
   loadRule() {
     const { httpClient } = this.props;
-    httpClient.get(`../api/elastalert/rules/${this.props.rule}`).then(resp => {
-      this.setState({ value: resp, ruleName: this.props.rule });
-    });
+    httpClient
+      .get(rulePath(this.props.rule))
+      .then(resp => {
+        this.setState({ value: resp, ruleName: this.props.rule });
+      })
+      .catch(e => {
+        addToast('Failed to load', `Rule '${this.props.rule}' could not be loaded. ${formatError(e)}`, 'danger');
+      });
   }
 
   saveRule = () => {
@@ -45,7 +52,7 @@ export default class Editor extends Component {
     const ruleID = this.props.editorMode === 'edit' ? this.props.rule : this.state.ruleName;
 
     httpClient
-      .post(`../api/elastalert/rules/${ruleID}`, {
+      .post(rulePath(ruleID), {
         body: JSON.stringify({
           yaml: this.state.value
         })
@@ -64,19 +71,18 @@ export default class Editor extends Component {
         this.setState({ saving: false });
         addToast(
           'Failed to save',
-          `Rule '${ruleID}' could not be saved: (${e.status}) ${e.statusText}`,
+          `Rule '${ruleID}' could not be saved. ${formatError(e)}`,
           'danger'
         );
       });
   };
 
-  // TODO: fix this
   testRule = () => {
     const { httpClient } = this.props;
     this.setState({ testing: true, testFailed: null, testResponse: null });
 
     httpClient
-      .post(`../api/elastalert/test`, {
+      .post(testPath, {
         body: JSON.stringify({
           rule: this.state.value,
           options: {
@@ -92,11 +98,12 @@ export default class Editor extends Component {
         });
       })
       .catch(e => {
-        let body = e.body;
+        // For a failed test the message is the output of elastalert.test_rule
+        const { title, message } = getErrorInfo(e);
         this.setState({
           testing: false,
           testFailed: true,
-          testResponse: body.message ? body.message : body,
+          testResponse: message || title,
         });
       });
   };
