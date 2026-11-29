@@ -19,16 +19,14 @@ Official repository is not maintained anymore.
 
 Aim of this fork is to support new versions of Kibana (after migration to Kibana New Platform starts from 7.10).
 
-There is still some work to be done, but this version should work ;)
-
 ## Requirements
-- [ElastAlert2 Server](https://github.com/Karql/elastalert2-server) - A server that runs ElastAlert2 and exposes REST API's for manipulating rules and alerts.
-- Kibana 7.10.0 or higher
+- [ElastAlert2 Server](https://github.com/Karql/elastalert2-server) - A server that runs ElastAlert2 and exposes a REST API for managing rules. Plugin 2.x works with ElastAlert2 Server 5.x and 6.x.
+- Kibana in the exact version the plugin was built for (Kibana plugins are built per Kibana version, see [releases](https://github.com/karql/elastalert-kibana-plugin/releases))
 
 ## Installation
-Check the [releases](https://github.com/karql/elastalert-kibana-plugin/releases) page to download the latest version of this plugin that is compatible with your Kibana version. Please be aware that you will need a running ElastAlert server to make use of this plugin.
+Check the [releases](https://github.com/karql/elastalert-kibana-plugin/releases) page to download the latest version of this plugin that is compatible with your Kibana version. Please be aware that you will need a running ElastAlert2 Server to make use of this plugin.
 
-⚠️ If there is no released compatible version with your Kibana then you can build plugin be your own. In [contribution guide](CONTRIBUTING.md) there is detailed instruction how to do it.
+⚠️ If there is no released compatible version with your Kibana then you can build the plugin on your own. In [contribution guide](CONTRIBUTING.md) there is detailed instruction how to do it.
 
 Plugin installation is as simple as executing a command like:
 
@@ -53,6 +51,10 @@ elastalertKibanaPlugin.serverCustomRequestHeaders:
 
 ⚠️ from version 1.4.0 config section name has been changed:
 `elastalert-kibana-plugin -> elastalertKibanaPlugin`
+
+## Security
+
+The plugin forwards only the requests it needs (rules and rule testing) to ElastAlert2 Server. Kibana privileges are not checked yet, so every Kibana user who can open the app can manage rules. ElastAlert2 Server has no authentication, keep it reachable only from Kibana.
 
 ## Contribution
 Please report any issues or suggestions you have on the [issues page](https://github.com/karql/elastalert-kibana-plugin/issues). If you want to create a pull request please check our [contribution guide](CONTRIBUTING.md).
