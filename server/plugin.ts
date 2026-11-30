@@ -1,15 +1,20 @@
-import { CoreSetup, CoreStart, Logger, Plugin, PluginInitializerContext } from '@kbn/core/server';
-import { Observable } from 'rxjs';
-import { ElastAlertPluginSetup, ElastAlertPluginStart } from './types';
+import type {
+  CoreSetup,
+  CoreStart,
+  Logger,
+  Plugin,
+  PluginInitializerContext,
+} from '@kbn/core/server';
+import type { Observable } from 'rxjs';
+import type { ElastAlertPluginSetup, ElastAlertPluginStart } from './types';
 
-import { ConfigType } from './config';
+import type { ConfigType } from './config';
 import { registerRoutes } from './routes';
-
 
 export class ElastAlertPlugin implements Plugin<ElastAlertPluginSetup, ElastAlertPluginStart> {
   private readonly config$: Observable<ConfigType>;
   private readonly logger: Logger;
-  
+
   constructor(initializerContext: PluginInitializerContext) {
     this.config$ = initializerContext.config.create();
     this.logger = initializerContext.logger.get();
@@ -20,7 +25,7 @@ export class ElastAlertPlugin implements Plugin<ElastAlertPluginSetup, ElastAler
     const router = core.http.createRouter();
 
     // Register server side APIs
-    registerRoutes({ logger: this.logger, config$: this.config$, router: router });
+    registerRoutes({ logger: this.logger, config$: this.config$, router });
 
     return {};
   }

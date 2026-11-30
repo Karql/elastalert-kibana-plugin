@@ -1,1 +1,0 @@
-export { ElastAlertApp } from './main';

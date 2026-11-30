@@ -37,6 +37,12 @@ mockIdpPlugin.enabled: false
 13) In separate terminal enter the plugin directory `cd plugins/elastalert-kibana-plugin` and run `pnpm run dev --watch`
 14) Run kibana: `pnpm start` (add `--no-base-path` to open it at `http://localhost:5601` without a random base path). With elastic from `dev/dev-env` (security disabled) no login is needed. Don't use `--oss` with Kibana 9.x: it disables plugins that Discover depends on and the UI fails to start (`unrecognized configuration setting "enableESQL"`).
 
+## Lint
+
+The plugin uses the ESLint config of the Kibana repository. In the plugin directory run:
+
+`pnpm run lint --ext .ts,.tsx` (add `--fix` to fix formatting)
+
 ## Build plugin
 
 1) Use steps 1-9 from the "Run plugin" section.

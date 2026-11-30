@@ -1,6 +1,7 @@
 import { schema } from '@kbn/config-schema';
 import type { IRouter, KibanaResponseFactory, Logger } from '@kbn/core/server';
-import { firstValueFrom, Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import type { ConfigType } from '../config';
 
 interface RegisterRoutesParams {
@@ -30,9 +31,16 @@ const ruleParams = schema.object({ ruleID: schema.string({ minLength: 1 }) });
  * Status codes and bodies of the server responses (including errors) are passed through.
  */
 export const registerRoutes = ({ config$, logger, router }: RegisterRoutesParams) => {
-  const forward = async (response: KibanaResponseFactory, method: string, path: string, body?: unknown) => {
+  const forward = async (
+    response: KibanaResponseFactory,
+    method: string,
+    path: string,
+    body?: unknown
+  ) => {
     const config = await firstValueFrom(config$);
-    const url = `http${config.serverSsl ? 's' : ''}://${config.serverHost}:${config.serverPort}${config.serverPath}${path}`;
+    const url = `http${config.serverSsl ? 's' : ''}://${config.serverHost}:${config.serverPort}${
+      config.serverPath
+    }${path}`;
 
     logger.debug(`${method} ${url}`);
 

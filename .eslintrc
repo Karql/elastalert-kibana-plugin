@@ -1,7 +1,4 @@
----
-extends: "@elastic/kibana"
-
-settings:
-  import/resolver:
-    '@elastic/eslint-import-resolver-kibana':
-      rootPackageName: 'elastalertKibanaPlugin'
+# Uses the ESLint config of the Kibana repository (../../.eslintrc.js)
+rules:
+  # Elastic license header is required only for the code of Kibana itself
+  '@kbn/eslint/require-license-header': off
