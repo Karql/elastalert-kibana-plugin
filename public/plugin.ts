@@ -1,23 +1,21 @@
-import { AppMountParameters, CoreSetup, CoreStart, Plugin } from '@kbn/core/public';
-import { ElastAlertPluginSetup, ElastAlertPluginStart, AppPluginStartDependencies } from './types';
+import type { AppMountParameters, CoreSetup, CoreStart, Plugin } from '@kbn/core/public';
+import { PLUGIN_NAME } from '../common';
+import type { ElastAlertPluginSetup, ElastAlertPluginStart } from './types';
 
 export class ElastAlertPlugin implements Plugin<ElastAlertPluginSetup, ElastAlertPluginStart> {
   public setup(core: CoreSetup): ElastAlertPluginSetup {
-    // Register an application into the side navigation menu
     core.application.register({
       id: 'elastalert',
-      title: 'ElastAlert',
+      title: PLUGIN_NAME,
       async mount(params: AppMountParameters) {
-        // Load application bundle
+        // Load the application bundle only when the app is opened
         const { renderApp } = await import('./application');
-        // Get start services as specified in kibana.json
-        const [coreStart, depsStart] = await core.getStartServices();
-        // Render the application
-        return renderApp(coreStart, depsStart as AppPluginStartDependencies, params);
+        const [coreStart] = await core.getStartServices();
+
+        return renderApp(coreStart, params);
       },
     });
 
-    // Return methods that should be available to other plugins
     return {};
   }
 

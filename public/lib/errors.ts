@@ -20,7 +20,11 @@ export interface ErrorInfo {
 
 /** Readable title and message of a failed request */
 export function getErrorInfo(error: unknown): ErrorInfo {
-  const { body, response, message } = (error ?? {}) as { body?: unknown; response?: Response; message?: string };
+  const { body, response, message } = (error ?? {}) as {
+    body?: unknown;
+    response?: Response;
+    message?: string;
+  };
   const status = response?.status;
 
   if (body && typeof body === 'object') {
@@ -30,9 +34,10 @@ export function getErrorInfo(error: unknown): ErrorInfo {
     );
 
     return {
-      title: [problem.status ?? problem.statusCode ?? status, problem.title ?? problem.error]
-        .filter(Boolean)
-        .join(' - ') || 'Request failed',
+      title:
+        [problem.status ?? problem.statusCode ?? status, problem.title ?? problem.error]
+          .filter(Boolean)
+          .join(' - ') || 'Request failed',
       message: [problem.detail ?? problem.message, ...invalidValues].filter(Boolean).join('\n'),
     };
   }
