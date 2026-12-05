@@ -6,14 +6,13 @@
     "email": "mateusz@karkula.pl",
     "url": "https://github.com/Karql/elastalert-kibana-plugin"
   },
-  "description": "Create, test and edit ElastAlert rules within Kibana.",
-  "main": "index.js",
+  "description": "Create, test and edit ElastAlert2 rules within Kibana.",
   "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "node ../../scripts/plugin_helpers build",
     "dev": "node ../../scripts/plugin_helpers dev",
     "plugin-helpers": "node ../../scripts/plugin_helpers",
     "kbn": "node ../../scripts/kbn",
-    "lint": "eslint ."
+    "lint": "eslint . --ext .ts,.tsx"
   }
 }
