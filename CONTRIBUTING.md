@@ -37,11 +37,55 @@ mockIdpPlugin.enabled: false
 13) In separate terminal enter the plugin directory `cd plugins/elastalert-kibana-plugin` and run `pnpm run dev --watch`
 14) Run kibana: `pnpm start` (add `--no-base-path` to open it at `http://localhost:5601` without a random base path). With elastic from `dev/dev-env` (security disabled) no login is needed. Don't use `--oss` with Kibana 9.x: it disables plugins that Discover depends on and the UI fails to start (`unrecognized configuration setting "enableESQL"`).
 
+## Sample data and rules
+
+`dev/dev-env` starts with an empty elastic. To see some results when testing rules, add a few documents:
+
+```bash
+for i in 1 2 3; do
+  curl -s -X POST "http://localhost:9200/test-logs/_doc?refresh=true" -H 'Content-Type: application/json' \
+    -d "{\"@timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"level\":\"error\",\"service\":\"payments\",\"message\":\"Payment gateway timeout $i\"}"
+  echo
+done
+```
+
+A rule which finds them, create it in the plugin and click "Run test" (with "Last days" = 1). The output starts with `Got 3 hits from the last 1 day` and reports `'matches': 1`:
+
+```yaml
+name: payments-errors
+type: frequency
+index: test-logs*
+num_events: 2
+timeframe:
+  minutes: 30
+filter:
+- query:
+    query_string:
+      query: "level:error AND service:payments"
+alert:
+- debug
+```
+
+A rule with an error, the test fails and shows the traceback of ElastAlert2:
+
+```yaml
+name: broken
+type: nope
+index: test-logs*
+alert:
+- debug
+```
+
+Useful when developing:
+- Swagger UI of ElastAlert2 Server: `http://localhost:8030/swagger-ui/`
+- Logs of ElastAlert2 Server: `docker compose -p dev-env -f dev/dev-env/docker-compose.yml logs -f elastalert`
+- Saved rules are in `dev/dev-env/tmp/rules`
+
 ## Lint
 
 The plugin uses the ESLint config of the Kibana repository. In the plugin directory run:
 
-`pnpm run lint --ext .ts,.tsx` (add `--fix` to fix formatting)
+`pnpm run lint` (`pnpm run lint --fix` fixes formatting)
 
 ## Build plugin
 
