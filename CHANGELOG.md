@@ -1,3 +1,38 @@
+## 2.0.0 (2026-12-07)
+
+### Breaking changes
+- Only the API used by the plugin is forwarded to ElastAlert2 Server (rules and rule testing). The generic `GET /api/elastalert/{path*}` proxy was removed, it exposed every GET endpoint of the server to all Kibana users (e.g. `/status/control/stop`)
+- Responses of ElastAlert2 Server (status codes and bodies) are passed through. Errors are no longer returned as `200` and a failed `DELETE` is no longer reported as `{ "success": true }`
+
+### Features
+- New UI following current Kibana patterns:
+  - Rules table with search, sorting, pagination, selection of multiple rules and edit / delete actions
+  - Rule editor in a flyout with test options (test type and time range: last days, days before a date or a custom date range, explained in a tooltip) and the test output in a code block with a copy button. The date options require ElastAlert2 Server 6.0.0
+  - New rules start from an example rule, a rule name that already exists is rejected
+  - Confirmation with the list of rules before deleting
+  - Kibana toasts, an empty state and an error state with retry
+  - Follows the Kibana theme (including dark mode)
+- Support ElastAlert2 Server 6.0.0 errors (Problem Details), including the list of invalid values of validation errors. The error format of ElastAlert2 Server 5.x still works
+- `502` with a readable message when ElastAlert2 Server is not reachable
+
+### Bug fixes
+- A failed rule test with ElastAlert2 Server 6.0.0 crashed the rule editor
+- Saving and deleting rules reported success even when ElastAlert2 Server returned an error
+- Errors when loading a rule in the editor were not shown
+- Rule ids are URL encoded
+- Fix outdated steps in the contribution guide (pnpm, paths, `docker compose`)
+- Fix the ESLint config (`pnpm run lint`), the code follows the Kibana code style
+
+### Docs
+- README with screenshots of the new UI instead of the old demo gif, features and configuration options
+- Contribution guide: sample data, a rule which finds it and a rule with an error for testing during development
+- Troubleshooting: Kibana 9.x dev mode (optimizer out of memory, SAML Mock IdP, `--oss`)
+
+### Internal
+- Function components with TypeScript types instead of untyped class components and global handlers
+- The app is rendered with the Kibana render context, deprecated `EuiOverlayMask` and custom toasts removed
+- Dev environments use ElastAlert2 Server 6.0.0, deprecated `es_*` options removed from their `config.json`
+
 ## 1.7.3 (2024-11-14)
 
 ### Bug fixes
