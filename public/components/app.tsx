@@ -76,7 +76,7 @@ export const App = () => {
           title={<h2>No rules yet</h2>}
           body={<p>Create your first ElastAlert rule, you can test it before saving.</p>}
           actions={
-            <EuiButton fill iconType="plusInCircle" onClick={createRule}>
+            <EuiButton fill iconType="plusCircle" onClick={createRule}>
               Create rule
             </EuiButton>
           }
@@ -103,7 +103,7 @@ export const App = () => {
         pageTitle="ElastAlert rules"
         description="Create, test and manage the rules of ElastAlert2."
         rightSideItems={[
-          <EuiButton fill iconType="plusInCircle" onClick={createRule}>
+          <EuiButton fill iconType="plusCircle" onClick={createRule}>
             Create rule
           </EuiButton>,
           <EuiButtonEmpty iconType="logoGithub" href={GITHUB_URL} target="_blank">
