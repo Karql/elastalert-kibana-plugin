@@ -46,7 +46,7 @@ Check the [releases](https://github.com/karql/elastalert-kibana-plugin/releases)
 
 Plugin installation is as simple as executing a command like:
 
-`bin/kibana-plugin install file:////path/to/plugin/elastalertKibanaPlugin-9.5.6.zip`
+`bin/kibana-plugin install file:////path/to/plugin/elastalertKibanaPlugin-9.5.7.zip`
 
 [Official instruction](https://www.elastic.co/guide/en/kibana/current/kibana-plugins.html#install-plugin-url)
 
