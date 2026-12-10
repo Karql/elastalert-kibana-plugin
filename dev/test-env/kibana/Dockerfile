@@ -1,4 +1,4 @@
-FROM docker.elastic.co/kibana/kibana:9.5.7
+FROM docker.elastic.co/kibana/kibana:9.6.0
 
-COPY ./plugins/elastalertKibanaPlugin-9.5.7.zip plugins/
-RUN ./bin/kibana-plugin install file:////usr/share/kibana/plugins/elastalertKibanaPlugin-9.5.7.zip
+COPY ./plugins/elastalertKibanaPlugin-9.6.0.zip plugins/
+RUN ./bin/kibana-plugin install file:////usr/share/kibana/plugins/elastalertKibanaPlugin-9.6.0.zip
